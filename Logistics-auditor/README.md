@@ -1,6 +1,6 @@
 # 1. Executive Summary
 
-**Veridi Logistics is not failing nationwide; it is failing a specific corridor of states, and a specific subset of customers is doing the loudest complaining about it.** An audit of 96,470 delivered orders shows that **91.9% arrive on or before the promised date**, with packages arriving on average **~11 days earlier** than estimated. However, the **8.1% that fail are catastrophic**: "Super Late" orders (>5 days late) drag the customer's review score from 4.29 down to **1.78 out of 5**; a near-total collapse in sentiment. The pain is geographically concentrated in the **North and Northeast**, with Alagoas (AL) peaking at **23.9% late**, nearly **5× the national average of ~5.0%**. Late-delivery rate is moderately correlated with poor reviews (Pearson r = 0.27), confirming the CEO's hypothesis but also revealing that logistics explains only ~7% of review variance — the remaining 93% likely sits with product quality, returns handling, and seller communication. 
+**Veridi Logistics is not failing nationwide; it is failing a specific corridor of states, and a specific subset of customers is doing the loudest complaining about it.** An audit of 96,470 delivered orders shows that **91.9% arrive on or before the promised date**, with packages arriving on average **~11 days earlier** than estimated. However, the **8.1% that fail are catastrophic**: "Super Late" orders (>5 days late) drag the customer's review score from 4.29 down to **1.78 out of 5**; a near-total collapse in sentiment. The pain is geographically concentrated in the **North and Northeast**, with Alagoas (AL) peaking at **23.9% late**. Late-delivery rate is moderately correlated with poor reviews (Pearson r = 0.27), confirming the CEO's hypothesis but also revealing that logistics explains only ~7% of review variance — the remaining 93% likely sits with product quality, returns handling, and seller communication. 
 
 **Recommendation:** the estimated delivery date model should be regionally calibrated (currently the same buffer is applied nationwide), and intervention should focus on the top 5 states (AL, MA, PI, CE, SE) rather than across-the-board carrier changes.
 
@@ -8,10 +8,11 @@
 
 - **Notebook (Colab):** https://drive.google.com/file/d/1F_gaVeT9zLzm1_AIh7QLxeZwem9dVWF0/view?usp=sharing
 
-- **GitHub Repo:** 
+- **GitHub Repo:** https://github.com/MUKAMAFrancois/veridi_logistics.git
+
 - **Dashboard (Looker Studio):** https://datastudio.google.com/reporting/d36b55bf-f99c-4781-9315-dcf4a1ec77fd
 
-- **Presentation (PDF):** 
+- **Presentation (PDF):** https://drive.google.com/file/d/1bDdRVWTHv2biT8GWNf3-HNaurnKX_bFI/view?usp=sharing
 
 
 # 3. Technical Explanation
@@ -25,7 +26,7 @@ The pipeline goes from 6 raw CSVs to a single analysis-ready master table of **9
 
 **2. Type casting.** All five date fields (`order_purchase_timestamp`, `order_approved_at`, `order_delivered_carrier_date`, `order_delivered_customer_date`, `order_estimated_delivery_date`) were parsed to `datetime64[us]` up-front. Arithmetic on string dates is the most common silent-bug source in this dataset.
 
-**3. Review deduplication — the silent killer.** The reviews table contains a 1-to-many relationship to orders (551 orders had multiple reviews). A naive join would have inflated the master table and double-counted late orders. Reviews were sorted by `review_creation_date` descending and `drop_duplicates(subset='order_id', keep='first')` was applied so that **only the most recent review per order** survives. Post-join row count (99,441) matches the original orders count exactly — sanity-checked.
+**3. Review deduplication — the silent killer.** The reviews table contains a 1-to-many relationship to orders (551 orders had multiple reviews). A naive join would have inflated the master table and double-counted late orders. Reviews were sorted by `review_creation_date` descending and `drop_duplicates(subset='order_id', keep='first')` was applied so that **only the most recent review per order** survives.
 
 **4. Status filtering.** Of 99,441 orders, 2,963 (3%) had a non-`delivered` status (`shipped`, `canceled`, `unavailable`, `invoiced`, `processing`, `created`, `approved`) and were excluded from delay calculations — you cannot compute a delivery delay for something that was never delivered. A further 8 delivered orders had null `order_delivered_customer_date` (data quality issue) and were dropped. Final analysis cohort: **96,470 rows**.
 
@@ -43,16 +44,6 @@ The pipeline goes from 6 raw CSVs to a single analysis-ready master table of **9
 ## 3.2.  Candidate's Choice — Monthly Delivery Trend Analysis
 
 A static snapshot tells you *what* is broken; a trend tells you *whether it's getting worse*. The monthly trend chart plots Late % and Avg Review Score on a dual axis from Oct-2016 to Aug-2018, with months under 50 orders filtered out to remove ramp-up noise. This is the chart that converts "we have a problem" into "we have a problem and here is when it spiked". 
-
-# 4. The folder Structure
-```
-.
-├── README.md                          # This file
-├── logistics.ipynb                    # Full analysis notebook
-├── logistics.html                     # HTML export of notebook (for GitHub rendering)
-├── looker_studio_logistics_export.csv # Cleaned dataset feeding the dashboard
-└── .gitignore                         # Excludes raw CSVs from commit
-```
 
 **To reproduce:** download the [Olist dataset from Kaggle](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce), place the CSVs in the same folder as `logistics.ipynb`, and run all cells. All paths are relative.
 
